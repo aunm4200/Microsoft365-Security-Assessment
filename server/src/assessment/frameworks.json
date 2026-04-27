@@ -1,0 +1,291 @@
+{
+  "defaultFramework": "nist-csf",
+  "frameworkOptions": [
+    {
+      "id": "hipaa",
+      "name": "HIPAA Security Rule",
+      "shortName": "HIPAA",
+      "description": "Illustrative mapping to administrative, physical, and technical safeguards for ePHI in Microsoft 365 (not legal advice)."
+    },
+    {
+      "id": "soc2",
+      "name": "SOC 2 Type II (TSC alignment)",
+      "shortName": "SOC 2 Type II",
+      "description": "Trust Services Criteria for security, availability, and confidentiality as implemented in M365 and Entra (mapping only)."
+    },
+    {
+      "id": "nist-csf",
+      "name": "NIST CSF 2.0",
+      "shortName": "NIST CSF",
+      "description": "Core functions and categories—identify, protect, detect, respond, recover—using Microsoft 365 signal where available."
+    },
+    {
+      "id": "cis-m365",
+      "name": "CIS Microsoft 365 Foundations",
+      "shortName": "CIS M365",
+      "description": "Best-practice control families for Microsoft 365 tenant configuration (illustrative numbering)."
+    },
+    {
+      "id": "iso27001",
+      "name": "ISO/IEC 27001:2022 (Annex A inspired)",
+      "shortName": "ISO 27001",
+      "description": "Information security controls in Annex A, mapped to practical M365/Entra actions (illustrative)."
+    },
+    {
+      "id": "pci-dss",
+      "name": "PCI DSS v4 (cloud / identity slice)",
+      "shortName": "PCI DSS",
+      "description": "Relevant access, authentication, and monitoring expectations when M365 is in scope (illustrative; validate with your QSA)."
+    }
+  ],
+  "testCatalog": {
+    "tenant-visibility": {
+      "maesterId": "MT-ORG-001"
+    },
+    "ca-baseline": {
+      "maesterId": "MT-CA-100"
+    },
+    "ca-legacy-block": {
+      "maesterId": "MT-CA-110"
+    },
+    "privileged-exposure": {
+      "maesterId": "MT-ID-200"
+    },
+    "idp-risky-users": {
+      "maesterId": "MT-ID-300"
+    },
+    "secure-score-floor": {
+      "maesterId": "MT-SS-001"
+    }
+  },
+  "controlsByFramework": {
+    "hipaa": [
+      {
+        "controlRef": "164.308(a)(1)(ii)(A)",
+        "testId": "tenant-visibility",
+        "requirement": "Security management process: identify and document anticipated threats to ePHI and status of information security in the organization’s environment.",
+        "howToAchieve": "Use Microsoft 365 / Entra inventory and reporting: ensure read-only Graph access, document services in use, and export Secure Score and CA reports for your HIPAA security risk analysis package."
+      },
+      {
+        "controlRef": "164.312(d)",
+        "testId": "ca-baseline",
+        "requirement": "Person or entity authentication: verify that a person or entity seeking access to ePHI is the one claimed.",
+        "howToAchieve": "Enforce sign-in to cloud apps with Conditional Access (MFA, compliant device, location rules) so access is bound to the verified identity the organization intends."
+      },
+      {
+        "controlRef": "164.312(d) / tech safeguards",
+        "testId": "ca-legacy-block",
+        "requirement": "Reduce the chance that weak or outdated clients bypass strong authentication to systems containing ePHI-related workloads.",
+        "howToAchieve": "Block or restrict legacy authentication; require modern clients and session policies consistent with your risk analysis."
+      },
+      {
+        "controlRef": "164.308(a)(3)(i)",
+        "testId": "privileged-exposure",
+        "requirement": "Workforce security: ensure workforce members have appropriate access and that privileged access is limited and managed.",
+        "howToAchieve": "Minimize and review global/privileged Entra role assignments, use PIM, access reviews, and break-glass accounts with phishing-resistant methods."
+      },
+      {
+        "controlRef": "164.308(a)(1)(ii)(D) / detection",
+        "testId": "idp-risky-users",
+        "requirement": "Procedures to regularly review records of information system activity including audit logs, access reports, and security incident tracking.",
+        "howToAchieve": "Triage Entra ID Protection risky users, integrate sign-in and audit logs, and act on anomalous accounts per policy."
+      },
+      {
+        "controlRef": "164.308(a)(1)(ii)(A)",
+        "testId": "secure-score-floor",
+        "requirement": "Implement security measures sufficient to reduce risks to ePHI to reasonable and appropriate levels, with ongoing evaluation.",
+        "howToAchieve": "Use Microsoft Secure Score to prioritize and track control improvements, assign owners, and evidence completion for audits (supplement with domain-specific tools)."
+      }
+    ],
+    "soc2": [
+      {
+        "controlRef": "CC1.1 (COSO)",
+        "testId": "tenant-visibility",
+        "requirement": "The entity demonstrates a commitment to integrity and ethical values in security operations, including clear visibility of the systems in scope for the service environment.",
+        "howToAchieve": "Establish authoritative inventory and reporting: Graph-based tenant/organization read, change management for Entra, and exportable compliance evidence for auditors."
+      },
+      {
+        "controlRef": "CC6.1 (Logical & physical access)",
+        "testId": "ca-baseline",
+        "requirement": "Logical access security software, infrastructure, and architectures are designed and implemented to protect the system and data from unauthorized access.",
+        "howToAchieve": "Use Conditional Access as the control plane for who can access which cloud resources under which conditions, with policy assignment and regular review."
+      },
+      {
+        "controlRef": "CC6.6 (Credential management)",
+        "testId": "ca-legacy-block",
+        "requirement": "Logical access credentials are designed, implemented, and managed in a way that disallows the use of weak, stolen, or compromised credentials for authentication.",
+        "howToAchieve": "Block legacy auth, enforce strong authentication (e.g. MFA, phishing-resistant), and remove credential-only paths that bypass your CA controls."
+      },
+      {
+        "controlRef": "CC6.2 (Access provisioning & removal)",
+        "testId": "privileged-exposure",
+        "requirement": "Access to protected resources is limited to authorized and appropriate users, and privileged access is further restricted and monitored.",
+        "howToAchieve": "Inventory privileged Entra directory roles, reduce standing access, run access reviews, and use time-bound elevation (e.g. PIM)."
+      },
+      {
+        "controlRef": "CC7.2 (Anomaly & incident)",
+        "testId": "idp-risky-users",
+        "requirement": "The system monitors, evaluates, and responds to identified security events and anomalous activity. ",
+        "howToAchieve": "Operationalize ID Protection risky user workflows, connect to SIEM, and follow incident runbooks for suspected compromise."
+      },
+      {
+        "controlRef": "CC2.1 / CC4.1 (Ongoing eval)",
+        "testId": "secure-score-floor",
+        "requirement": "Ongoing assessment of the design and implementation effectiveness of security controls, including monitoring of the control environment. ",
+        "howToAchieve": "Run Secure Score on a cadence, document remediation, and include results in your SOC 2 change management and control testing evidence set."
+      }
+    ],
+    "nist-csf": [
+      {
+        "controlRef": "ID.AM-1 (Assets)",
+        "testId": "tenant-visibility",
+        "requirement": "Inventories of hardware managed by the organization are maintained, including for cloud services in use.",
+        "howToAchieve": "Read tenant/organization and directory metadata; pair with a CMDB/ITAM process so M365/Entra are explicitly listed as in-scope services."
+      },
+      {
+        "controlRef": "PR.PS-1 (Access mgmt / policies)",
+        "testId": "ca-baseline",
+        "requirement": "Access permissions, entitlements, and authorizations are managed (defined, authorized, and enforced) for the identity and access of users and other subjects.",
+        "howToAchieve": "Document and enforce access policy through Conditional Access and Entra group/model assignments, not ad-hoc per-user exceptions."
+      },
+      {
+        "controlRef": "PR.AA-1 (Access auth)",
+        "testId": "ca-legacy-block",
+        "requirement": "Identities, accounts, and credentials for authorized users, services, and hardware (including for remote access) are managed by the organization, consistent with the risk of unauthorized access. ",
+        "howToAchieve": "Prohibit or tightly scope legacy sign-in; align authentication to modern, monitored flows."
+      },
+      {
+        "controlRef": "PR.AC-1 (Privileged access)",
+        "testId": "privileged-exposure",
+        "requirement": "Access permissions and authorizations for remote access are managed, incorporating the principle of least privilege.",
+        "howToAchieve": "Reduce standing Global / privileged role assignments, monitor privileged use, and align with PIM/approval patterns."
+      },
+      {
+        "controlRef": "DE.CM-1 (Continuous monitoring)",
+        "testId": "idp-risky-users",
+        "requirement": "Networks and network services are monitored to find potentially adverse events, including identity and access anomalies.",
+        "howToAchieve": "Work risky user and sign-in risk signals, tune policies, and route alerts to response processes."
+      },
+      {
+        "controlRef": "GV.OC-1 (Governance)",
+        "testId": "secure-score-floor",
+        "requirement": "Organizational cybersecurity risk management expectations are established, communicated, and monitored.",
+        "howToAchieve": "Use Secure Score to communicate gaps and track executive-ready metrics and remediation backlogs for your cyber risk program."
+      }
+    ],
+    "cis-m365": [
+      {
+        "controlRef": "1.1.1 (Illustrative)",
+        "testId": "tenant-visibility",
+        "requirement": "Ensure administrative visibility into the tenant to support secure configuration and audit. ",
+        "howToAchieve": "Use reporting APIs and admin portals with least-privilege roles; this check validates Graph read access to organization metadata. "
+      },
+      {
+        "controlRef": "1.1.2",
+        "testId": "ca-baseline",
+        "requirement": "Conditional Access policies are used to protect access to Microsoft 365 services. ",
+        "howToAchieve": "Create and maintain CA policies, assign to users/groups, test in report-only for changes, and document default coverage."
+      },
+      {
+        "controlRef": "1.1.3",
+        "testId": "ca-legacy-block",
+        "requirement": "Block legacy authentication where modern alternatives exist. ",
+        "howToAchieve": "Deploy CA that targets legacy client types or protocol paths; review Exchange/legacy app dependencies first."
+      },
+      {
+        "controlRef": "1.1.4",
+        "testId": "privileged-exposure",
+        "requirement": "Highly privileged directory roles are assigned to as few people as possible and are reviewed regularly. ",
+        "howToAchieve": "Run periodic access reviews on role assignments, remove unused admins, and prefer JIT activation."
+      },
+      {
+        "controlRef": "4.1 (Illustrative — identity risk)",
+        "testId": "idp-risky-users",
+        "requirement": "Identity risk and sign-in risk are monitored; risky accounts are remediated per policy. ",
+        "howToAchieve": "Process risky users, integrate password reset/CA risk policies, and track closure."
+      },
+      {
+        "controlRef": "Scoring (mapping)",
+        "testId": "secure-score-floor",
+        "requirement": "Maintain a measurable baseline of security control implementation across the tenant. ",
+        "howToAchieve": "Act on Microsoft Secure Score recommendations, assign due dates, and re-measure in control cycles."
+      }
+    ],
+    "iso27001": [
+      {
+        "controlRef": "A.5.9 (A.5.x mapping)",
+        "testId": "tenant-visibility",
+        "requirement": "An inventory of information and other associated assets, including their owners, shall be developed and maintained.",
+        "howToAchieve": "Include Microsoft 365 / Entra in the ISMS scope and asset list; this check confirms Graph can read org-level metadata to support that inventory. "
+      },
+      {
+        "controlRef": "A.5.15 (Access control)",
+        "testId": "ca-baseline",
+        "requirement": "Rules to control physical and logical access to information and other associated assets based on business and information security requirements shall be established. ",
+        "howToAchieve": "Use Conditional Access as the implementable set of allow/deny/require rules aligned with access policy."
+      },
+      {
+        "controlRef": "A.5.17 (Authentication info)",
+        "testId": "ca-legacy-block",
+        "requirement": "Allocation and management of authentication information shall be controlled, including password change and avoidance of default credentials over weak protocols.",
+        "howToAchieve": "Turn off or constrain legacy-credential sign-in; enforce strong authentication and protect admin sessions. "
+      },
+      {
+        "controlRef": "A.5.2 (Segregation)",
+        "testId": "privileged-exposure",
+        "requirement": "Segregation of administrative duties and least privilege are applied, especially for high-impact roles. ",
+        "howToAchieve": "Constrain and monitor Global/Privileged Role Admins, split admin vs user accounts, and use PIM."
+      },
+      {
+        "controlRef": "A.5.1 (Event logging)",
+        "testId": "idp-risky-users",
+        "requirement": "Relevant events are logged, protected, and reviewed to detect incidents (aligned with your logging policy). ",
+        "howToAchieve": "Triage ID Protection and audit logs, retain per policy, and feed SIEM/SoC as designed."
+      },
+      {
+        "controlRef": "A.5.1 / improvement",
+        "testId": "secure-score-floor",
+        "requirement": "The organization shall continuously improve the ISMS; evidence of treatment of risks, including for cloud, shall be available. ",
+        "howToAchieve": "Use Secure Score to drive continuous improvement, track owners, and produce evidence for management review. "
+      }
+    ],
+    "pci-dss": [
+      {
+        "controlRef": "Req. 1.1.1 (Scope / documentation)",
+        "testId": "tenant-visibility",
+        "requirement": "The organization maintains network and system diagrams, including cloud components in CDE/connected scope; identity systems supporting cardholder data access are documented. ",
+        "howToAchieve": "If Entra is in scope, keep architecture docs current and use Graph inventory checks as part of operational validation. "
+      },
+      {
+        "controlRef": "Req. 7.1 (Restrict access to CHD by business need to know)",
+        "testId": "ca-baseline",
+        "requirement": "Access to system components in scope and cardholder data is limited to the least privilege needed for job function. ",
+        "howToAchieve": "Expression of least privilege through CA (who/what/where) plus Entra group-based access, reviewed regularly. "
+      },
+      {
+        "controlRef": "Req. 8.3 (Strong auth for users)",
+        "testId": "ca-legacy-block",
+        "requirement": "Strong authentication for all non-console access, and for remote access, multi-factor is applied per PCI requirements. ",
+        "howToAchieve": "Use MFA/CA; block or minimize legacy that bypasses MFA, align with MAS and compensating controls if any."
+      },
+      {
+        "controlRef": "Req. 7.2 (Default deny / roles)",
+        "testId": "privileged-exposure",
+        "requirement": "System components are configured with least functions and only documented privileged access is in place. ",
+        "howToAchieve": "Review directory-wide privileged role assignments, remove unnecessary permanent admins, document break-glass."
+      },
+      {
+        "controlRef": "Req. 10.6 (Anomalies)",
+        "testId": "idp-risky-users",
+        "requirement": "Follow-up on exceptions and anomalies, including for user accounts with access in scope, per monitoring procedures. ",
+        "howToAchieve": "Respond to ID Protection and audit anomalies with documented playbooks, evidence of closure. "
+      },
+      {
+        "controlRef": "Req. 12 (Security / testing)",
+        "testId": "secure-score-floor",
+        "requirement": "A security program includes periodic control validation; vendor/cloud controls are reviewed as applicable. ",
+        "howToAchieve": "Use Secure Score and penetration findings as part of a broader PCI 11.x / 12.x evidence program. "
+      }
+    ]
+  }
+}

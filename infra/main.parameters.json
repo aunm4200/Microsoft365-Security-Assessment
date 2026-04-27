@@ -1,0 +1,33 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentParameters.json#",
+  "contentVersion": "1.0.0.0",
+  "parameters": {
+    "location": {
+      "value": "eastus"
+    },
+    "namePrefix": {
+      "value": "m365assess"
+    },
+    "appServicePlanSku": {
+      "value": "P1v3"
+    },
+    "sqlAdminLogin": {
+      "value": "sqladminuser"
+    },
+    "sqlAdminPassword": {
+      "value": "REPLACE_IN_PIPELINE_SECRET"
+    },
+    "deploySql": {
+      "value": true
+    },
+    "deployStorage": {
+      "value": true
+    },
+    "tags": {
+      "value": {
+        "app": "m365-security-assessment",
+        "managedBy": "bicep"
+      }
+    }
+  }
+}
