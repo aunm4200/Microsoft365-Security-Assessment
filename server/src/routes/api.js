@@ -47,6 +47,29 @@ function buildMockSignals() {
         { id: "r2", riskState: "dismissed" },
       ],
     },
+    authorizationPolicy: {
+      value: [
+        {
+          id: "authorizationPolicy",
+          guestUserRoleId: "10dae51f-b6af-4016-8d66-8c2a99b929b3",
+          permissionGrantPoliciesAssigned: ["ManagePermissionGrantsForSelf.microsoft-user-default-low"],
+          defaultUserRolePermissions: {
+            allowedToCreateApps: false,
+            allowedToCreateSecurityGroups: true,
+            allowedToCreateTenants: false,
+          },
+        },
+      ],
+    },
+    adminConsentRequestPolicy: { isEnabled: true },
+    authenticationMethodsPolicy: {
+      authenticationMethodConfigurations: [
+        { id: "MicrosoftAuthenticator", state: "enabled" },
+        { id: "Fido2", state: "enabled" },
+        { id: "Sms", state: "disabled" },
+      ],
+    },
+    identitySecurityDefaults: { isEnabled: false },
     errors: [],
   };
 }

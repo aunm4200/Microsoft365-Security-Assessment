@@ -26,6 +26,7 @@ export const COLLECTION_PHASES = [
   { id: "conditionalAccess", label: "Enumerate Conditional Access policies" },
   { id: "directoryRoles", label: "Expand privileged directory roles" },
   { id: "identityRisk", label: "Sample Identity Protection risky users" },
+  { id: "policySignals", label: "Read identity, consent, and security policies" },
 ];
 
 /** Shown as the last step after data collection. */
@@ -57,6 +58,10 @@ export async function collectSecuritySignals(client, options) {
     directoryRoles: null,
     riskyUsers: null,
     organization: null,
+    authorizationPolicy: null,
+    adminConsentRequestPolicy: null,
+    authenticationMethodsPolicy: null,
+    identitySecurityDefaults: null,
     errors: [],
   };
 
@@ -103,6 +108,20 @@ export async function collectSecuritySignals(client, options) {
   await emit("identityRisk");
   signals.riskyUsers = await safe("riskyUsers", () =>
     client.api("/identityProtection/riskyUsers?$top=50").get()
+  );
+
+  await emit("policySignals");
+  signals.authorizationPolicy = await safe("authorizationPolicy", () =>
+    client.api("/policies/authorizationPolicy").get()
+  );
+  signals.adminConsentRequestPolicy = await safe("adminConsentRequestPolicy", () =>
+    client.api("/policies/adminConsentRequestPolicy").get()
+  );
+  signals.authenticationMethodsPolicy = await safe("authenticationMethodsPolicy", () =>
+    client.api("/policies/authenticationMethodsPolicy").get()
+  );
+  signals.identitySecurityDefaults = await safe("identitySecurityDefaults", () =>
+    client.api("/policies/identitySecurityDefaultsEnforcementPolicy").get()
   );
 
   return signals;

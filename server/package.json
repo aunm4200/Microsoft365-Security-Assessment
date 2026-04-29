@@ -6,16 +6,28 @@
   "scripts": {
     "dev": "node --watch src/index.js",
     "start": "node src/index.js",
-    "build": "echo \"No server build step\""
+    "build": "echo \"No server build step\"",
+    "test": "cross-env NODE_OPTIONS=--experimental-vm-modules jest --forceExit"
   },
   "dependencies": {
     "@azure/msal-node": "^2.16.2",
     "@azure/storage-blob": "^12.26.0",
     "@microsoft/microsoft-graph-client": "^3.0.7",
     "cors": "^2.8.5",
+    "cross-env": "^10.1.0",
     "dotenv": "^16.4.7",
     "express": "^4.21.2",
     "express-session": "^1.18.1",
     "mssql": "^11.0.1"
+  },
+  "devDependencies": {
+    "jest": "^29.7.0"
+  },
+  "jest": {
+    "testEnvironment": "node",
+    "transform": {},
+    "testMatch": [
+      "**/__tests__/**/*.test.js"
+    ]
   }
 }

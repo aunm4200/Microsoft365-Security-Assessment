@@ -341,5 +341,54 @@ export function buildAlphaboldControls(make) {
       "tenant-visibility",
       "AB-ORG-01"
     ),
+    make(
+      "AB-ID-12",
+      "User consent to third-party applications is disabled or restricted to admin-approved low-risk apps.",
+      "Set user consent settings in Entra ID → Enterprise applications → Consent and permissions. Disable or restrict to verified publisher low-risk apps. Enable admin consent workflow so users can request access.",
+      "cis-user-consent",
+      "CIS-5.1.5.1"
+    ),
+    make(
+      "AB-ID-13",
+      "Admin consent request workflow is enabled so users have a governed path to request app access.",
+      "Enable the admin consent request workflow in Entra → Enterprise applications → Admin consent requests. Assign reviewers and set notification and expiry options.",
+      "cis-admin-consent-workflow",
+      "CIS-5.1.5.2"
+    ),
+    make(
+      "AB-ID-14",
+      "Guest user access permissions are restricted to prevent directory enumeration by external users.",
+      "In Entra ID → External Identities → External collaboration settings, set guest access to 'Guest users have limited access' or 'Guest users have restricted access'. Review guest lifecycle and access reviews.",
+      "cis-guest-access",
+      "CIS-5.1.6.2"
+    ),
+    make(
+      "AB-ID-15",
+      "Non-admin users are restricted from registering applications in the tenant.",
+      "In Entra ID → User settings → App registrations, set 'Users can register applications' to No. For delegated registration use cases, assign a security group for app owners.",
+      "cis-user-app-restriction",
+      "CIS-1.3.4"
+    ),
+    make(
+      "AB-ID-16",
+      "Non-admin users are restricted from creating new Azure AD / Entra tenants.",
+      "In Entra ID → User settings, enable 'Restrict non-admin users from creating tenants' to prevent data exfiltration via rogue tenant creation.",
+      "cis-tenant-creation",
+      "CIS-5.1.2.3"
+    ),
+    make(
+      "AB-EX-DKIM",
+      "DKIM signing is enabled for all Exchange Online sending domains (CIS 2.1.9).",
+      "In Microsoft 365 Defender → Email & Collaboration → Policies & rules → Threat policies → DKIM, enable DKIM for every verified domain. Rotate selector2 key annually and verify signing with MXToolbox or similar.",
+      "cis-dkim",
+      "CIS-2.1.9"
+    ),
+    make(
+      "AB-AUDIT-01",
+      "Microsoft 365 unified audit log search is enabled for all workloads.",
+      "In Microsoft Purview compliance portal → Audit, confirm recording is active. Extend retention to 1 year (E3+) or 10 years (E5 / add-on). Enable per-mailbox auditing for Exchange with Set-Mailbox -AuditEnabled $true.",
+      "cis-audit-log",
+      "CIS-3.1.1"
+    ),
   ];
 }

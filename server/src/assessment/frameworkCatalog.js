@@ -24,10 +24,10 @@ const frameworkOptions = [
   },
   {
     id: "cis-m365",
-    name: "CIS M365 / Maester-aligned controls",
-    shortName: "CIS/Maester",
+    name: "CIS Microsoft 365 Foundations Benchmark",
+    shortName: "CIS M365",
     description:
-      "Expanded MT.* control catalog style inspired by Maester test listings; only part of controls are auto-evaluated today.",
+      "CIS Microsoft 365 Foundations Benchmark v6.0.1 controls mapped to Maester MT.* tests. Identity, consent, authentication, conditional access, and email security controls — automated where Graph APIs permit, documented for manual review elsewhere.",
   },
   {
     id: "iso27001",
@@ -65,6 +65,14 @@ const testCatalog = {
   "ab-risk-ca-policies": { maesterId: "AB-CA-RISK" },
   "ab-location-ca-policies": { maesterId: "AB-CA-GEO" },
   "ab-session-ca-heuristic": { maesterId: "AB-CA-SES" },
+  "cis-user-consent": { maesterId: "CIS-5.1.5.1" },
+  "cis-admin-consent-workflow": { maesterId: "CIS-5.1.5.2" },
+  "cis-guest-access": { maesterId: "CIS-5.1.6.2" },
+  "cis-user-app-restriction": { maesterId: "CIS-1.3.4" },
+  "cis-tenant-creation": { maesterId: "CIS-5.1.2.3" },
+  "cis-dkim": { maesterId: "CIS-2.1.9" },
+  "cis-audit-log": { maesterId: "CIS-3.1.1" },
+  "cis-security-defaults": { maesterId: "CIS-SD" },
 };
 
 function makeControl(controlRef, requirement, howToAchieve, testId = "not_tested", maesterId = "—") {
@@ -259,15 +267,36 @@ MT.1085|No pending approvals for Critical Asset Management
 `;
 
 function mapMaesterToTest(id) {
-  if (["MT.1001", "MT.1003", "MT.1004", "MT.1008", "MT.1015", "MT.1019"].includes(id)) return "ca-baseline";
-  if (["MT.1007", "MT.1012", "MT.1016"].includes(id)) return "mfa-all-users";
-  if (["MT.1006", "MT.1014", "MT.1056"].includes(id)) return "mfa-admins";
+  // Conditional Access — baseline coverage
+  if (["MT.1001", "MT.1003", "MT.1004", "MT.1005", "MT.1008", "MT.1015", "MT.1019", "MT.1035", "MT.1036", "MT.1038", "MT.1052", "MT.1066"].includes(id)) return "ca-baseline";
+  // MFA — all users
+  if (["MT.1007", "MT.1016"].includes(id)) return "mfa-all-users";
+  // MFA — admins
+  if (["MT.1006", "MT.1014"].includes(id)) return "mfa-admins";
+  // Risk-based CA (sign-in risk / user risk conditions)
+  if (["MT.1012", "MT.1013", "MT.1049"].includes(id)) return "ab-risk-ca-policies";
+  // Risky users triage
+  if (["MT.1059"].includes(id)) return "idp-risky-users";
+  // Legacy authentication block
   if (["MT.1009", "MT.1010", "MT.1033", "MT.1044"].includes(id)) return "ca-legacy-block";
-  if (["MT.1012", "MT.1013", "MT.1049"].includes(id)) return "idp-risky-users";
-  if (["MT.1025", "MT.1026", "MT.1027", "MT.1028", "MT.1029", "MT.1030", "MT.1031", "MT.1032", "MT.1078", "MT.1081"].includes(id)) {
-    return "global-admin-limit";
-  }
-  if (["MT.1024", "MT.1050", "MT.1051", "MT.1060", "MT.1077", "MT.1079", "MT.1080"].includes(id)) return "secure-score-floor";
+  // Session controls
+  if (["MT.1017", "MT.1018"].includes(id)) return "ab-session-ca-heuristic";
+  // Named location / geo-based CA
+  if (["MT.1011", "MT.1020"].includes(id)) return "ab-location-ca-policies";
+  // Global admin / privileged role management
+  if (["MT.1025", "MT.1026", "MT.1027", "MT.1028", "MT.1029", "MT.1030", "MT.1031", "MT.1032", "MT.1056", "MT.1078", "MT.1081"].includes(id)) return "global-admin-limit";
+  // User consent & app registration restrictions
+  if (["MT.1022", "MT.1023", "MT.1034", "MT.1067"].includes(id)) return "cis-user-consent";
+  // User-owned app / tenant creation restrictions
+  if (["MT.1041", "MT.1055", "MT.1057", "MT.1058", "MT.1073"].includes(id)) return "cis-user-app-restriction";
+  // Security defaults
+  if (["MT.1021"].includes(id)) return "cis-security-defaults";
+  // DKIM / mail auth
+  if (["MT.1062", "MT.1074", "MT.1076"].includes(id)) return "cis-dkim";
+  // Secure score / posture / risk
+  if (["MT.1024", "MT.1050", "MT.1051", "MT.1060", "MT.1077", "MT.1079", "MT.1080", "MT.1083", "MT.1084", "MT.1085"].includes(id)) return "secure-score-floor";
+  // Teams meeting / lobby controls → not automatable via Graph, use ca-baseline as proxy
+  if (["MT.1037", "MT.1042", "MT.1045", "MT.1046", "MT.1047", "MT.1048"].includes(id)) return "ca-baseline";
   return "ca-baseline";
 }
 
