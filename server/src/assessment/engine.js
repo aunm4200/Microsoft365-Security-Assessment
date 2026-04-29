@@ -31,6 +31,12 @@ function concreteRequirement(testId) {
       "Risky users and identity risk signals must be triaged and remediated within defined SLA.",
     "secure-score-floor":
       "Security posture must be periodically measured and improved using a tracked remediation backlog.",
+    "ab-risk-ca-policies":
+      "Identity Protection risk signals must drive automated response via Conditional Access (user risk / sign-in risk conditions).",
+    "ab-location-ca-policies":
+      "Conditional Access must be able to enforce geographic or named-location restrictions where required by policy.",
+    "ab-session-ca-heuristic":
+      "Privileged or sensitive sessions should use Conditional Access session constraints (sign-in frequency, persistent browser, authentication strength).",
   };
   return map[testId] || null;
 }
@@ -55,6 +61,12 @@ function concreteHowTo(testId) {
       "Enable risk-based policies, triage risky users daily, and integrate alerts into incident response workflow.",
     "secure-score-floor":
       "Track Secure Score recommendations as remediation tasks with owners and due dates; review trend monthly.",
+    "ab-risk-ca-policies":
+      "Enable Entra ID Protection plans as licensed; create CA policies referencing sign-in risk and/or user risk levels, or equivalent risk-based access enforcement.",
+    "ab-location-ca-policies":
+      "Define named locations for trusted sites/countries; scope CA policies with include/exclude location conditions.",
+    "ab-session-ca-heuristic":
+      "Configure CA session controls for admin workloads (re-auth cadence, token binding); review policies periodically.",
   };
   return map[testId] || null;
 }
@@ -111,6 +123,33 @@ export function evaluateTestResult(signals, testId) {
   });
   const globalAdminRole = roles.find((r) => (r?.displayName || "").toLowerCase().includes("global administrator"));
   const globalAdminCount = globalAdminRole?.members?.length || 0;
+
+  const caPolicyHasRiskLevels = (p) => {
+    const c = p?.conditions || {};
+    const sr = c.signInRiskLevels;
+    const ur = c.userRiskLevels;
+    return (Array.isArray(sr) && sr.length > 0) || (Array.isArray(ur) && ur.length > 0);
+  };
+  const caPolicyHasNamedLocationScope = (p) => {
+    const loc = p?.conditions?.locations;
+    if (!loc) return false;
+    const inc = loc.includeLocations || [];
+    const exc = loc.excludeLocations || [];
+    if (exc.length > 0) return true;
+    if (inc.length === 0) return false;
+    if (inc.length === 1 && String(inc[0]).toLowerCase() === "all") return false;
+    return true;
+  };
+  const caPolicyHasSessionHeuristic = (p) => {
+    if (p?.sessionControls) return true;
+    const gc = p?.grantControls;
+    if (gc?.sessionControls) return true;
+    const blob = JSON.stringify(p || {}).toLowerCase();
+    if (blob.includes("signinfrequency")) return true;
+    if (blob.includes("persistentbrowser")) return true;
+    const name = (p?.displayName || "").toLowerCase();
+    return name.includes("session");
+  };
 
   let outcome = "not_tested";
   let currentState = "";
@@ -241,6 +280,56 @@ export function evaluateTestResult(signals, testId) {
     } else {
       outcome = "fail";
       currentState = `Current state: overall Secure Score ratio is ${scorePct.toFixed(1)}% of maximum (below heuristic 50% line). Plan remediation from Secure Score recommendations.`;
+    }
+  } else if (testId === "ab-risk-ca-policies") {
+    if (errorsByLabel.has("conditionalAccessPolicies")) {
+      outcome = "skipped";
+      currentState = "Current state: cannot evaluate risk-based CA because Conditional Access policies could not be read.";
+    } else if (!hasCa) {
+      outcome = "fail";
+      currentState = "Current state: no readable CA policies — cannot confirm sign-in/user risk conditions.";
+    } else if (caPolicies.some(caPolicyHasRiskLevels)) {
+      outcome = "pass";
+      currentState =
+        "Current state: at least one CA policy includes sign-in risk and/or user risk level conditions (Identity Protection integration).";
+    } else {
+      outcome = "fail";
+      currentState =
+        "Current state: no CA policy references sign-in risk or user risk levels. Enable risk-based policies where licensed.";
+      extraRemediation =
+        "Entra ID P2 may be required. Add CA policies with conditions.signInRiskLevels / userRiskLevels or equivalent risk-based access.";
+    }
+  } else if (testId === "ab-location-ca-policies") {
+    if (errorsByLabel.has("conditionalAccessPolicies")) {
+      outcome = "skipped";
+      currentState = "Current state: cannot evaluate geo/named-location CA without readable Conditional Access policies.";
+    } else if (!hasCa) {
+      outcome = "fail";
+      currentState = "Current state: no CA policies returned.";
+    } else if (caPolicies.some(caPolicyHasNamedLocationScope)) {
+      outcome = "pass";
+      currentState =
+        "Current state: at least one CA policy scopes locations beyond “All” only (named locations / exclusions present).";
+    } else {
+      outcome = "fail";
+      currentState =
+        "Current state: no obvious geo/named-location scoping found in CA policies. Consider named locations for allow/deny regions.";
+    }
+  } else if (testId === "ab-session-ca-heuristic") {
+    if (errorsByLabel.has("conditionalAccessPolicies")) {
+      outcome = "skipped";
+      currentState = "Current state: cannot evaluate session controls without readable Conditional Access policies.";
+    } else if (!hasCa) {
+      outcome = "partial";
+      currentState = "Current state: no CA policies — session constraints cannot be inferred.";
+    } else if (caPolicies.some(caPolicyHasSessionHeuristic)) {
+      outcome = "partial";
+      currentState =
+        "Current state: session-related settings detected in at least one CA policy (sign-in frequency, persistent browser, or ‘session’ naming). Review for admin workloads.";
+    } else {
+      outcome = "partial";
+      currentState =
+        "Current state: no session-control heuristic match in CA policies (controls may exist under different naming). Manual review recommended.";
     }
   } else {
     outcome = "partial";

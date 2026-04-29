@@ -1,3 +1,5 @@
+import { buildAlphaboldControls } from "./alphaboldControls.js";
+
 const frameworkOptions = [
   {
     id: "hipaa",
@@ -41,6 +43,13 @@ const frameworkOptions = [
     description:
       "Expanded requirement and sub-requirement identifiers (v4.0.1) with M365-focused guidance where applicable.",
   },
+  {
+    id: "alphabold",
+    name: "AlphaBold Assessment",
+    shortName: "AlphaBold",
+    description:
+      "Structured evaluation for Microsoft 365 aligned with Microsoft security benchmarks, Zero Trust principles, and Microsoft cloud security guidance—covering identity and access, collaboration workload controls, data governance, and continuous posture improvement. Automated scoring uses Microsoft Graph where supported; additional controls may require administrative review or extended telemetry.",
+  },
 ];
 
 const testCatalog = {
@@ -53,6 +62,9 @@ const testCatalog = {
   "privileged-exposure": { maesterId: "MT-ID-200" },
   "idp-risky-users": { maesterId: "MT-ID-300" },
   "secure-score-floor": { maesterId: "MT-SS-001" },
+  "ab-risk-ca-policies": { maesterId: "AB-CA-RISK" },
+  "ab-location-ca-policies": { maesterId: "AB-CA-GEO" },
+  "ab-session-ca-heuristic": { maesterId: "AB-CA-SES" },
 };
 
 function makeControl(controlRef, requirement, howToAchieve, testId = "not_tested", maesterId = "—") {
@@ -337,6 +349,8 @@ const pciControls = pciRefs.map((ref) =>
   )
 );
 
+const alphaboldControls = buildAlphaboldControls(makeControl);
+
 export const frameworkCatalog = {
   defaultFramework: "nist-csf",
   frameworkOptions,
@@ -348,6 +362,7 @@ export const frameworkCatalog = {
     "cis-m365": cisControls,
     iso27001: isoControls,
     "pci-dss": pciControls,
+    alphabold: alphaboldControls,
   },
 };
 

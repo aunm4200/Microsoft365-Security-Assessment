@@ -58,6 +58,8 @@ cd <repo-root>
 git remote add origin https://github.com/<you>/<repo>.git
 git remote add azure https://dev.azure.com/<org>/<project>/_git/<repo>
 
+On **Azure DevOps** (including `*.visualstudio.com`), the remote must include **`/_git/<repository-name>`**. A project-only URL like `.../Microsoft%20365%20Security%20Assessment` will fail with “repository not found”. Copy the **HTTPS clone URL** from **Repos → Files → Clone**. To fix an existing remote: `git remote set-url azure "<clone-url>"`.
+
 # First time only on each branch:
 git checkout -b main   # if needed
 git add .
@@ -73,6 +75,26 @@ git push origin main && git push azure main
 Use **HTTPS** URLs above so Git Credential Manager can store a GitHub PAT and Azure DevOps PAT (or sign in via browser). **SSH** works too if both remotes use `git@github.com:...` and `git@ssh.dev.azure.com:v3/...` form.
 
 Optional: rename remotes (`-GitHubRemote`, `-AzureRemote`) if you prefer different names.
+
+### Push only to Azure DevOps (skip GitHub)
+
+If your `azure` remote points at your org repo and you do **not** want to push to GitHub in that session:
+
+```powershell
+.\scripts\push-azure.ps1
+```
+
+Use `-SetUpstream` the first time you track `azure/main`. Your personal `origin` remote is unchanged; this script simply never calls it.
+
+If push is **rejected (fetch first)** / **non-fast-forward**, the remote `main` has commits you do not have locally (e.g. README created in Azure Repos, or someone else pushed). This is **not** branch policy—it means you need to integrate first:
+
+```powershell
+git fetch azure
+git pull azure main --rebase
+.\scripts\push-azure.ps1
+```
+
+Resolve any merge conflicts if prompted. Branch policies would typically show a different error after the push **reaches** the server (e.g. required reviewers).
 
 ## Notes
 
