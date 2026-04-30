@@ -1,5 +1,29 @@
-# Azure DevOps CI/CD for M365 Security Assessment
+# ============================================================
+# M365 Security Assessment — Azure DevOps CI/CD Pipeline
+# ============================================================
+# Resources (rg-m365-assessment-prod / East US):
+#   App Service  : m365assessprod-web
+#   SQL Server   : m365assessprod-sql
+#   SQL DB       : m365assessprod-db
+#   Storage      : m365assessp6qmwpujpbmhwm
+#   App Insights : m365assessprod-appi
+#
+# ONE-TIME SETUP (do this before first run):
+#   1. Create an Azure Resource Manager service connection named
+#      "m365-assessment-prod" in Project Settings → Service connections.
+#   2. Create a Pipeline Variable Group named "m365-assessment-secrets"
+#      containing the secret variables listed in the "variables" section
+#      below.  Mark each one as secret (lock icon).
+#   3. Add the redirect URI shown in OAUTH_REDIRECT_URI to your Entra
+#      app registration (Authentication → Web → Redirect URIs).
+# ============================================================
+
 trigger:
+  branches:
+    include:
+      - main
+
+pr:
   branches:
     include:
       - main
@@ -8,36 +32,68 @@ pool:
   vmImage: ubuntu-latest
 
 variables:
+  # ── Infrastructure identifiers (already deployed — do not change) ──────────
   nodeVersion: "20.x"
-  # Set these in pipeline variables/group
-  azureSubscription: "CHANGE-ME-SERVICE-CONNECTION"
-  resourceGroupName: "CHANGE-ME-RG"
+  resourceGroupName: "rg-m365-assessment-prod"
   location: "eastus"
-  namePrefix: "m365assess"
-  webAppName: "$(namePrefix)-web"
-  deploySql: "true"
-  deployStorage: "true"
+  namePrefix: "m365assessprod"
+  webAppName: "m365assessprod-web"
 
+  # ── Service connection ─────────────────────────────────────────────────────
+  # Set this to the name you gave your Azure RM service connection.
+  azureSubscription: "m365-assessment-prod"
+
+  # ── Infra re-deployment toggle ─────────────────────────────────────────────
+  # The resource group is already provisioned.  Set deployInfra to "true"
+  # only when you change infra/main.bicep and want to re-run Bicep.
+  deployInfra: "false"
+
+  # ── Non-secret app config ──────────────────────────────────────────────────
+  CLIENT_ORIGIN: "https://m365assessprod-web.azurewebsites.net"
+  OAUTH_REDIRECT_URI: "https://m365assessprod-web.azurewebsites.net/api/auth/callback"
+  GRAPH_SCOPES: "openid,profile,offline_access,User.Read,Directory.Read.All,Policy.Read.All,SecurityEvents.Read.All,IdentityRiskyUser.Read.All,Reports.Read.All"
+  AZURE_STORAGE_REPORTS_CONTAINER: "assessment-reports"
+
+# Link the variable group that holds secrets.
+# Create it in Pipelines → Library → + Variable group → name: m365-assessment-secrets
+# Variables to add (mark each as secret):
+#   SESSION_SECRET            – random 32+ char string
+#   AZURE_CLIENT_ID           – app registration Application (client) ID
+#   AZURE_CLIENT_SECRET       – app registration client secret value
+#   AZURE_TENANT_ID           – your Entra tenant ID
+#   AZURE_SQL_CONNECTION_STRING  – (optional) SQL connection string
+#   AZURE_STORAGE_CONNECTION_STRING – (optional) storage account connection string
+- group: m365-assessment-secrets
+
+# ============================================================
+# Stage 1 — Build, test, and package
+# ============================================================
 stages:
   - stage: Build
+    displayName: "Build & Test"
     jobs:
       - job: BuildApp
+        displayName: "Install → Test → Build → Package"
         steps:
           - task: NodeTool@0
             inputs:
               versionSpec: $(nodeVersion)
-            displayName: Use Node.js
+            displayName: "Use Node.js $(nodeVersion)"
 
           - script: npm ci
-            displayName: npm ci (root workspaces)
+            displayName: "npm ci (root workspaces)"
+            workingDirectory: $(Build.SourcesDirectory)
+
+          - script: npm run test
+            displayName: "Run Jest tests (38 CIS + regression)"
             workingDirectory: $(Build.SourcesDirectory)
 
           - script: npm run build
-            displayName: Build client + verify server
+            displayName: "Build React client + verify server"
             workingDirectory: $(Build.SourcesDirectory)
 
           - script: npm prune --omit=dev
-            displayName: Drop devDependencies (shrink node_modules in zip)
+            displayName: "Prune devDependencies (smaller zip)"
             workingDirectory: $(Build.SourcesDirectory)
 
           - task: ArchiveFiles@2
@@ -47,28 +103,39 @@ stages:
               archiveType: zip
               archiveFile: "$(Build.ArtifactStagingDirectory)/app.zip"
               replaceExistingArchive: true
-            displayName: Archive sources for App Service (zip deploy)
+              exclude: |
+                .git/**
+                .claude/**
+                **/.env
+                **/node_modules/.cache/**
+            displayName: "Zip sources for App Service deployment"
 
           - task: CopyFiles@2
             inputs:
               SourceFolder: "$(Build.SourcesDirectory)/infra"
               Contents: "**/*"
               TargetFolder: "$(Build.ArtifactStagingDirectory)/infra"
-            displayName: Stage infrastructure files
+            displayName: "Stage Bicep infrastructure files"
 
-          - publish: $(Build.ArtifactStagingDirectory)/app.zip
+          - publish: "$(Build.ArtifactStagingDirectory)/app.zip"
             artifact: drop
-            displayName: Publish artifact
+            displayName: "Publish app artifact"
 
-          - publish: $(Build.ArtifactStagingDirectory)/infra
+          - publish: "$(Build.ArtifactStagingDirectory)/infra"
             artifact: infra
-            displayName: Publish infra artifact
+            displayName: "Publish infra artifact"
 
+  # ============================================================
+  # Stage 2 — Deploy Infrastructure (Bicep) — SKIPPED by default
+  # Set pipeline variable deployInfra=true to re-run Bicep.
+  # ============================================================
   - stage: DeployInfra
-    displayName: Deploy Infrastructure (Bicep)
+    displayName: "Deploy Infrastructure (Bicep)"
     dependsOn: Build
+    condition: and(succeeded('Build'), eq(variables['deployInfra'], 'true'))
     jobs:
       - deployment: DeployBicep
+        displayName: "Bicep deployment to rg-m365-assessment-prod"
         environment: production
         strategy:
           runOnce:
@@ -76,16 +143,20 @@ stages:
               steps:
                 - download: current
                   artifact: infra
+
                 - task: AzureCLI@2
-                  displayName: Ensure resource group exists
+                  displayName: "Ensure resource group exists"
                   inputs:
                     azureSubscription: "$(azureSubscription)"
                     scriptType: bash
                     scriptLocation: inlineScript
                     inlineScript: |
-                      az group create --name "$(resourceGroupName)" --location "$(location)"
+                      az group create \
+                        --name "$(resourceGroupName)" \
+                        --location "$(location)"
+
                 - task: AzureCLI@2
-                  displayName: Deploy infra/main.bicep
+                  displayName: "Deploy infra/main.bicep"
                   inputs:
                     azureSubscription: "$(azureSubscription)"
                     scriptType: bash
@@ -97,16 +168,29 @@ stages:
                         --parameters \
                           namePrefix="$(namePrefix)" \
                           location="$(location)" \
-                          deploySql=$(deploySql) \
-                          deployStorage=$(deployStorage) \
+                          deploySql=true \
+                          deployStorage=true \
                           sqlAdminLogin="$(SQL_ADMIN_LOGIN)" \
                           sqlAdminPassword="$(SQL_ADMIN_PASSWORD)"
 
+  # ============================================================
+  # Stage 3 — Deploy Application
+  # Runs after Build succeeds, regardless of whether DeployInfra
+  # ran (it is skipped when deployInfra=false).
+  # ============================================================
   - stage: DeployApp
-    displayName: Deploy Application
-    dependsOn: DeployInfra
+    displayName: "Deploy Application"
+    dependsOn:
+      - Build
+      - DeployInfra
+    condition: |
+      and(
+        succeeded('Build'),
+        in(dependencies.DeployInfra.result, 'Succeeded', 'Skipped')
+      )
     jobs:
       - deployment: DeployWebApp
+        displayName: "Zip-deploy to m365assessprod-web"
         environment: production
         strategy:
           runOnce:
@@ -114,31 +198,67 @@ stages:
               steps:
                 - download: current
                   artifact: drop
-                - task: AzureWebApp@1
-                  displayName: Zip deploy to App Service
-                  inputs:
-                    azureSubscription: "$(azureSubscription)"
-                    appType: webAppLinux
-                    appName: "$(webAppName)"
-                    package: "$(Pipeline.Workspace)/drop/app.zip"
+
+                # Configure app settings BEFORE the zip deploy so the app
+                # starts with the right env vars on first boot.
                 - task: AzureAppServiceSettings@1
-                  displayName: Apply app settings
+                  displayName: "Apply app settings & secrets"
                   inputs:
                     azureSubscription: "$(azureSubscription)"
                     appName: "$(webAppName)"
                     resourceGroupName: "$(resourceGroupName)"
                     appSettings: |
                       [
-                        { "name": "SCM_DO_BUILD_DURING_DEPLOYMENT", "value": "false", "slotSetting": false },
-                        { "name": "NODE_ENV", "value": "production", "slotSetting": false },
-                        { "name": "SESSION_SECRET", "value": "$(SESSION_SECRET)", "slotSetting": false },
-                        { "name": "CLIENT_ORIGIN", "value": "$(CLIENT_ORIGIN)", "slotSetting": false },
-                        { "name": "AZURE_CLIENT_ID", "value": "$(AZURE_CLIENT_ID)", "slotSetting": false },
-                        { "name": "AZURE_CLIENT_SECRET", "value": "$(AZURE_CLIENT_SECRET)", "slotSetting": false },
-                        { "name": "AZURE_TENANT_ID", "value": "$(AZURE_TENANT_ID)", "slotSetting": false },
-                        { "name": "OAUTH_REDIRECT_URI", "value": "$(OAUTH_REDIRECT_URI)", "slotSetting": false },
-                        { "name": "GRAPH_SCOPES", "value": "$(GRAPH_SCOPES)", "slotSetting": false },
-                        { "name": "AZURE_SQL_CONNECTION_STRING", "value": "$(AZURE_SQL_CONNECTION_STRING)", "slotSetting": false },
-                        { "name": "AZURE_STORAGE_CONNECTION_STRING", "value": "$(AZURE_STORAGE_CONNECTION_STRING)", "slotSetting": false },
-                        { "name": "AZURE_STORAGE_REPORTS_CONTAINER", "value": "assessment-reports", "slotSetting": false }
+                        { "name": "NODE_ENV",                          "value": "production",             "slotSetting": false },
+                        { "name": "SCM_DO_BUILD_DURING_DEPLOYMENT",    "value": "false",                  "slotSetting": false },
+                        { "name": "WEBSITE_RUN_FROM_PACKAGE",          "value": "1",                      "slotSetting": false },
+                        { "name": "SESSION_SECRET",                    "value": "$(SESSION_SECRET)",       "slotSetting": false },
+                        { "name": "CLIENT_ORIGIN",                     "value": "$(CLIENT_ORIGIN)",        "slotSetting": false },
+                        { "name": "AZURE_CLIENT_ID",                   "value": "$(AZURE_CLIENT_ID)",      "slotSetting": false },
+                        { "name": "AZURE_CLIENT_SECRET",               "value": "$(AZURE_CLIENT_SECRET)",  "slotSetting": false },
+                        { "name": "AZURE_TENANT_ID",                   "value": "$(AZURE_TENANT_ID)",      "slotSetting": false },
+                        { "name": "OAUTH_REDIRECT_URI",                "value": "$(OAUTH_REDIRECT_URI)",   "slotSetting": false },
+                        { "name": "GRAPH_SCOPES",                      "value": "$(GRAPH_SCOPES)",         "slotSetting": false },
+                        { "name": "AZURE_SQL_CONNECTION_STRING",       "value": "$(AZURE_SQL_CONNECTION_STRING)",        "slotSetting": false },
+                        { "name": "AZURE_STORAGE_CONNECTION_STRING",   "value": "$(AZURE_STORAGE_CONNECTION_STRING)",    "slotSetting": false },
+                        { "name": "AZURE_STORAGE_REPORTS_CONTAINER",   "value": "$(AZURE_STORAGE_REPORTS_CONTAINER)",    "slotSetting": false }
                       ]
+
+                - task: AzureCLI@2
+                  displayName: "Set startup command (node server/src/index.js)"
+                  inputs:
+                    azureSubscription: "$(azureSubscription)"
+                    scriptType: bash
+                    scriptLocation: inlineScript
+                    inlineScript: |
+                      az webapp config set \
+                        --resource-group "$(resourceGroupName)" \
+                        --name "$(webAppName)" \
+                        --startup-file "node server/src/index.js"
+
+                - task: AzureWebApp@1
+                  displayName: "Zip-deploy app to App Service"
+                  inputs:
+                    azureSubscription: "$(azureSubscription)"
+                    appType: webAppLinux
+                    appName: "$(webAppName)"
+                    package: "$(Pipeline.Workspace)/drop/app.zip"
+                    deploymentMethod: zipDeploy
+
+                - task: AzureCLI@2
+                  displayName: "Verify /health endpoint"
+                  inputs:
+                    azureSubscription: "$(azureSubscription)"
+                    scriptType: bash
+                    scriptLocation: inlineScript
+                    inlineScript: |
+                      echo "Waiting 20s for app to start..."
+                      sleep 20
+                      STATUS=$(curl -s -o /dev/null -w "%{http_code}" \
+                        "https://$(webAppName).azurewebsites.net/health")
+                      echo "Health check HTTP status: $STATUS"
+                      if [ "$STATUS" != "200" ]; then
+                        echo "##[error]Health check failed — got HTTP $STATUS"
+                        exit 1
+                      fi
+                      echo "Health check passed."
