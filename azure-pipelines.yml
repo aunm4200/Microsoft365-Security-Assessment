@@ -32,38 +32,51 @@ pool:
   vmImage: ubuntu-latest
 
 variables:
+  # When mixing a variable group with inline variables, ALL entries must use
+  # the list form (- name / - group) — you cannot mix mapping and list styles.
+
+  # ── Variable group (secrets — create this in Pipelines → Library first) ────
+  # Variables to add (mark each as secret / lock icon):
+  #   SESSION_SECRET                   – random 32+ char string
+  #   AZURE_CLIENT_ID                  – app registration Application (client) ID
+  #   AZURE_CLIENT_SECRET              – app registration client secret value
+  #   AZURE_TENANT_ID                  – your Entra Directory (tenant) ID
+  #   AZURE_SQL_CONNECTION_STRING      – (optional) SQL connection string
+  #   AZURE_STORAGE_CONNECTION_STRING  – (optional) storage account connection string
+  - group: m365-assessment-secrets
+
   # ── Infrastructure identifiers (already deployed — do not change) ──────────
-  nodeVersion: "20.x"
-  resourceGroupName: "rg-m365-assessment-prod"
-  location: "eastus"
-  namePrefix: "m365assessprod"
-  webAppName: "m365assessprod-web"
+  - name: nodeVersion
+    value: "20.x"
+  - name: resourceGroupName
+    value: "rg-m365-assessment-prod"
+  - name: location
+    value: "eastus"
+  - name: namePrefix
+    value: "m365assessprod"
+  - name: webAppName
+    value: "m365assessprod-web"
 
   # ── Service connection ─────────────────────────────────────────────────────
-  # Set this to the name you gave your Azure RM service connection.
-  azureSubscription: "m365-assessment-prod"
+  # Must match the name you give the Azure RM service connection exactly.
+  - name: azureSubscription
+    value: "m365-assessment-prod"
 
   # ── Infra re-deployment toggle ─────────────────────────────────────────────
-  # The resource group is already provisioned.  Set deployInfra to "true"
-  # only when you change infra/main.bicep and want to re-run Bicep.
-  deployInfra: "false"
+  # Infrastructure is already provisioned. Set to "true" only when you change
+  # infra/main.bicep and need to re-run Bicep.
+  - name: deployInfra
+    value: "false"
 
   # ── Non-secret app config ──────────────────────────────────────────────────
-  CLIENT_ORIGIN: "https://m365assessprod-web.azurewebsites.net"
-  OAUTH_REDIRECT_URI: "https://m365assessprod-web.azurewebsites.net/api/auth/callback"
-  GRAPH_SCOPES: "openid,profile,offline_access,User.Read,Directory.Read.All,Policy.Read.All,SecurityEvents.Read.All,IdentityRiskyUser.Read.All,Reports.Read.All"
-  AZURE_STORAGE_REPORTS_CONTAINER: "assessment-reports"
-
-# Link the variable group that holds secrets.
-# Create it in Pipelines → Library → + Variable group → name: m365-assessment-secrets
-# Variables to add (mark each as secret):
-#   SESSION_SECRET            – random 32+ char string
-#   AZURE_CLIENT_ID           – app registration Application (client) ID
-#   AZURE_CLIENT_SECRET       – app registration client secret value
-#   AZURE_TENANT_ID           – your Entra tenant ID
-#   AZURE_SQL_CONNECTION_STRING  – (optional) SQL connection string
-#   AZURE_STORAGE_CONNECTION_STRING – (optional) storage account connection string
-- group: m365-assessment-secrets
+  - name: CLIENT_ORIGIN
+    value: "https://m365assessprod-web.azurewebsites.net"
+  - name: OAUTH_REDIRECT_URI
+    value: "https://m365assessprod-web.azurewebsites.net/api/auth/callback"
+  - name: GRAPH_SCOPES
+    value: "openid,profile,offline_access,User.Read,Directory.Read.All,Policy.Read.All,SecurityEvents.Read.All,IdentityRiskyUser.Read.All,Reports.Read.All"
+  - name: AZURE_STORAGE_REPORTS_CONTAINER
+    value: "assessment-reports"
 
 # ============================================================
 # Stage 1 — Build, test, and package
