@@ -1,4 +1,5 @@
 import { Router } from "express";
+import rateLimit from "express-rate-limit";
 import { getGraphClientForRequest } from "../graph/graphClient.js";
 import {
   collectSecuritySignals,
@@ -7,10 +8,47 @@ import {
   TOTAL_ASSESSMENT_STEPS,
 } from "../services/graphSignals.js";
 import { runAssessment, listFrameworkOptions } from "../assessment/engine.js";
-import { saveAssessmentRun } from "../services/persistence.js";
+import { saveAssessmentRun, getReportsByTenant, getReportById } from "../services/persistence.js";
 import { exportReportToBlob } from "../services/blobExport.js";
 
 export const apiRouter = Router();
+
+// ── Rate limiters ────────────────────────────────────────────────────────────
+
+/** General API limiter: 100 req / 15 min per IP */
+const generalLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 100,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: "Too many requests, please try again later." },
+});
+
+/** Heavier limit for assessment runs: 10 / 15 min per IP */
+const assessmentLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: "Assessment rate limit exceeded. Please wait before running again." },
+});
+
+apiRouter.use(generalLimiter);
+
+// ── Helpers ──────────────────────────────────────────────────────────────────
+
+/** Valid framework IDs (kept in sync with frameworkCatalog). */
+function getValidFrameworkIds() {
+  const catalog = listFrameworkOptions();
+  return new Set((catalog?.options || []).map((f) => f.id));
+}
+
+/** Normalise and validate an incoming frameworkId query/body param. */
+function sanitiseFrameworkId(raw) {
+  if (!raw || typeof raw !== "string") return undefined;
+  const id = raw.trim().toLowerCase().slice(0, 64);
+  return getValidFrameworkIds().has(id) ? id : undefined;
+}
 
 /** Public: framework catalog for home & dashboard. */
 apiRouter.get("/frameworks", (_req, res) => {
@@ -76,7 +114,7 @@ function buildMockSignals() {
 
 /** Public: no-auth mock assessment for UI testing. */
 apiRouter.get("/assessment/mock", (req, res) => {
-  const frameworkId = req.query.framework;
+  const frameworkId = sanitiseFrameworkId(req.query.framework);
   const signals = buildMockSignals();
   const result = runAssessment(signals, frameworkId);
   res.json({
@@ -105,10 +143,10 @@ function sse(res, event) {
   res.write(`data: ${JSON.stringify(event)}\n\n`);
 }
 
-apiRouter.post("/assessment/run", requireSession, async (req, res) => {
+apiRouter.post("/assessment/run", requireSession, assessmentLimiter, async (req, res) => {
   const stream = req.query.stream === "1" || req.get("Accept") === "text/event-stream";
   const body = req.body && typeof req.body === "object" && !Array.isArray(req.body) ? req.body : {};
-  const frameworkId = body.frameworkId || req.query.framework;
+  const frameworkId = sanitiseFrameworkId(body.frameworkId || req.query.framework);
 
   const client = await getGraphClientForRequest(req);
 
@@ -171,7 +209,7 @@ apiRouter.post("/assessment/run", requireSession, async (req, res) => {
 apiRouter.get("/assessment/latest", requireSession, async (req, res) => {
   const client = await getGraphClientForRequest(req);
   const signals = await collectSecuritySignals(client);
-  const result = runAssessment(signals, req.query.framework);
+  const result = runAssessment(signals, sanitiseFrameworkId(req.query.framework));
   res.json(result);
 });
 
@@ -188,4 +226,32 @@ apiRouter.post("/assessment/:runId/export", requireSession, async (req, res) => 
     return res.status(503).json({ error: "Blob export not configured" });
   }
   res.json({ downloadUrl: url });
+});
+
+// ── Tenant-scoped report history ─────────────────────────────────────────────
+
+/**
+ * GET /api/reports
+ * Returns the N most recent assessment runs for the caller's tenant.
+ * Both users of the same tenant see each other's runs (shared history).
+ */
+apiRouter.get("/reports", requireSession, async (req, res) => {
+  const tenantId = req.session.msalAccount.tenantId;
+  const limit = Math.min(Number(req.query.limit) || 20, 50);
+  const reports = await getReportsByTenant(tenantId, limit);
+  res.json({ reports });
+});
+
+/**
+ * GET /api/reports/:runId
+ * Returns full payload for a single run, scoped to the caller's tenant.
+ */
+apiRouter.get("/reports/:runId", requireSession, async (req, res) => {
+  const tenantId = req.session.msalAccount.tenantId;
+  const runId = String(req.params.runId || "").slice(0, 64);
+  const report = await getReportById(runId, tenantId);
+  if (!report) {
+    return res.status(404).json({ error: "Report not found" });
+  }
+  res.json(report);
 });

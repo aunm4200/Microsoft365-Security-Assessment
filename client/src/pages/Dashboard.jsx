@@ -49,6 +49,20 @@ async function readAssessmentStream(body, { onEvent }) {
   }
 }
 
+/** Friendly relative time string, e.g. "2 hours ago" */
+function relativeTime(dateStr) {
+  if (!dateStr) return "";
+  const diff = Date.now() - new Date(dateStr).getTime();
+  const s = Math.floor(diff / 1000);
+  if (s < 60) return "just now";
+  const m = Math.floor(s / 60);
+  if (m < 60) return `${m} min ago`;
+  const h = Math.floor(m / 60);
+  if (h < 24) return `${h}h ago`;
+  const d = Math.floor(h / 24);
+  return `${d}d ago`;
+}
+
 export default function Dashboard() {
   const [, setSearchParams] = useSearchParams();
   const [me, setMe] = useState(null);
@@ -64,6 +78,11 @@ export default function Dashboard() {
 
   const [catalog, setCatalog] = useState({ options: [], defaultFramework: "nist-csf" });
   const [frameworkId, setFrameworkId] = useState("nist-csf");
+
+  // Past reports
+  const [reports, setReports] = useState([]);
+  const [reportsLoading, setReportsLoading] = useState(false);
+  const [loadingReportId, setLoadingReportId] = useState(null);
 
   useEffect(() => {
     let active = true;
@@ -91,13 +110,43 @@ export default function Dashboard() {
 
   useEffect(() => {
     api("/api/me")
-      .then(setMe)
+      .then((user) => {
+        setMe(user);
+        // Load tenant report history once we know the user is signed in
+        loadReports();
+      })
       .catch(() => {
         setMe(null);
         setAuthHint("Not signed in. You can still run demo mode for UI and control-catalog testing.");
       })
       .finally(() => setLoading(false));
-  }, []);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  function loadReports() {
+    setReportsLoading(true);
+    api("/api/reports?limit=20")
+      .then((d) => setReports(d.reports || []))
+      .catch(() => setReports([]))
+      .finally(() => setReportsLoading(false));
+  }
+
+  const loadReport = useCallback(async (runId) => {
+    setLoadingReportId(runId);
+    try {
+      const data = await api(`/api/reports/${encodeURIComponent(runId)}`);
+      if (data?.result) {
+        setAssessment({ runId: data.id, ...data.result });
+        setRunState("complete");
+        setPhaseMessage("Loaded from history.");
+        setPhaseCurrent(phaseTotal);
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      }
+    } catch (e) {
+      setError(e?.message || "Failed to load report");
+    } finally {
+      setLoadingReportId(null);
+    }
+  }, [phaseTotal]);
 
   const selectedMeta = catalog.options.find((f) => f.id === frameworkId) || { name: frameworkId, shortName: frameworkId };
 
@@ -163,6 +212,8 @@ export default function Dashboard() {
       if (final) {
         setAssessment(final);
         setRunState("complete");
+        // Refresh report list so the new run appears immediately
+        loadReports();
       } else {
         setRunState("error");
         setError("Stream ended without a complete payload.");
@@ -173,7 +224,7 @@ export default function Dashboard() {
       setError(e?.message || String(e));
       setPhaseMessage(e?.message || "Run failed");
     }
-  }, [frameworkId]);
+  }, [frameworkId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const runDemo = useCallback(async () => {
     setError(null);
@@ -334,6 +385,64 @@ export default function Dashboard() {
             </section>
           )}
         </>
+      )}
+
+      {/* ── Past reports panel (authenticated users only) ─────────────────── */}
+      {me && (
+        <section className="panel reports-history">
+          <div className="reports-history__header">
+            <h2 className="section-title">Assessment history — your tenant</h2>
+            <button
+              type="button"
+              className="button button--ghost button--sm"
+              onClick={loadReports}
+              disabled={reportsLoading}
+            >
+              {reportsLoading ? "Refreshing…" : "Refresh"}
+            </button>
+          </div>
+          <p className="muted small">
+            All assessments run against your tenant are shown here, regardless of who ran them.
+          </p>
+
+          {reportsLoading && reports.length === 0 ? (
+            <p className="muted small">Loading history…</p>
+          ) : reports.length === 0 ? (
+            <p className="muted small">No past runs found. Run your first assessment above.</p>
+          ) : (
+            <table className="reports-table">
+              <thead>
+                <tr>
+                  <th>Run by</th>
+                  <th>Framework</th>
+                  <th>Score</th>
+                  <th>When</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody>
+                {reports.map((r) => (
+                  <tr key={r.id}>
+                    <td className="reports-table__user">{r.username || "—"}</td>
+                    <td>{r.frameworkId || "—"}</td>
+                    <td>{r.score != null ? r.score : "—"}</td>
+                    <td className="muted small" title={r.createdAt}>{relativeTime(r.createdAt)}</td>
+                    <td>
+                      <button
+                        type="button"
+                        className="button button--ghost button--sm"
+                        onClick={() => loadReport(r.id)}
+                        disabled={loadingReportId === r.id}
+                      >
+                        {loadingReportId === r.id ? "Loading…" : "View"}
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </section>
       )}
     </div>
   );
